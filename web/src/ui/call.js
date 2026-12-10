@@ -258,6 +258,18 @@ export function renderCall(root, app, meeting) {
       hand,
     );
     const tile = { ...spec, el, video, avatar: avatarBox, circle, name, micIco, hand, status, pinBtn, track: null };
+    if (spec.self && spec.slot === 'screen' && platform.kind === 'android') {
+      // No live preview of your own phone screen: it would film itself over and over.
+      tile.note = h(
+        'div',
+        { class: 'present-note' },
+        icon('screen'),
+        h('strong', {}, 'Your screen is being shared'),
+        h('span', {}, 'Switch to the app you want to show.'),
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => toggleScreen() }, 'Stop presenting'),
+      );
+      el.append(tile.note);
+    }
     // People looking at someone else's screen can zoom in on small details.
     if (spec.slot === 'screen' && !spec.self) tile.zoom = attachZoom(tile, () => el.parentNode === stageMain);
     if (!reduced()) {
@@ -289,7 +301,7 @@ export function renderCall(root, app, meeting) {
   function paintTile(tile) {
     if (tile.self) {
       const track = media.get(tile.slot);
-      setVideo(tile, track, !!track);
+      setVideo(tile, track, !!track && !tile.note);
       tile.video.classList.toggle('mirrored', tile.slot === 'cam' && s.mirrorSelf && media.mirrored);
       tile.name.textContent = tile.slot === 'screen' ? 'You are presenting' : 'You';
       paintAvatar(tile.circle, meeting.name);

@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private volatile String initialLink;
     private boolean inCall = false;
     private volatile boolean sharing = false;
+    private boolean launchingOwn = false;
     private boolean askedNotifications = false;
     private SharedPreferences prefs;
     private final Map<String, Save> saves = new HashMap<>();
@@ -187,7 +188,7 @@ public class MainActivity extends Activity {
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         // Android 8-11: shrink the call into a floating window when leaving the app.
-        if (inCall && !sharing && Build.VERSION.SDK_INT < 31) {
+        if (inCall && !sharing && !launchingOwn && Build.VERSION.SDK_INT < 31) {
             try {
                 enterPictureInPictureMode(pipParams(true));
             } catch (Exception ignored) {
@@ -195,11 +196,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Opens one of the app's own screens (file picker, screen-capture consent) without
+     * Android taking it as "leaving the app" and shrinking the call into a floating window,
+     * which hid the picker and lost its result.
+     */
+    private void startOwnActivity(Intent intent, int requestCode) throws Exception {
+        launchingOwn = true;
+        refreshPip();
+        intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        try {
+            startActivityForResult(intent, requestCode);
+        } catch (Exception e) {
+            launchingOwn = false;
+            refreshPip();
+            throw e;
+        }
+    }
+
     /** No floating window while presenting: it would cover what is being shown. */
     private void refreshPip() {
         if (Build.VERSION.SDK_INT >= 31) {
             try {
-                setPictureInPictureParams(pipParams(inCall && !sharing));
+                setPictureInPictureParams(pipParams(inCall && !sharing && !launchingOwn));
             } catch (Exception ignored) {
             }
         }
@@ -220,6 +239,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (launchingOwn) {
+            launchingOwn = false;
+            refreshPip();
+        }
         if (web != null) web.onResume();
     }
 
@@ -248,12 +271,26 @@ public class MainActivity extends Activity {
             String path = url.getPath();
             if ("/__screen/frame".equals(path)) {
                 // Newest screen frame for the page's own encrypted screen share. Memory only.
-                byte[] frame = ScreenFrames.latest;
-                WebResourceResponse r = new WebResourceResponse(frame == null ? "text/plain" : "image/jpeg", null,
-                        new ByteArrayInputStream(frame == null ? new byte[0] : frame));
-                if (frame == null) r.setStatusCodeAndReasonPhrase(204, "No frame");
+                // The request waits (on WebView's background thread) until a newer frame exists.
+                int after = 0;
+                try {
+                    after = Integer.parseInt(url.getQueryParameter("after"));
+                } catch (Exception ignored) {
+                }
+                ScreenFrames.Frame f = ScreenFrames.next(after, 1000);
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Cache-Control", "no-store");
+                WebResourceResponse r;
+                if (f.jpeg != null) {
+                    r = new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(f.jpeg));
+                    headers.put("X-Seq", Integer.toString(f.seq));
+                    headers.put("X-Width", Integer.toString(f.width));
+                    headers.put("X-Height", Integer.toString(f.height));
+                } else {
+                    r = new WebResourceResponse("text/plain", null, new ByteArrayInputStream(new byte[0]));
+                    if (f == ScreenFrames.Frame.ENDED) r.setStatusCodeAndReasonPhrase(410, "Not presenting");
+                    else r.setStatusCodeAndReasonPhrase(204, "No new frame");
+                }
                 r.setResponseHeaders(headers);
                 return r;
             }
@@ -325,7 +362,7 @@ public class MainActivity extends Activity {
             pick.addCategory(Intent.CATEGORY_OPENABLE);
             pick.setType("*/*");
             try {
-                startActivityForResult(Intent.createChooser(pick, "Share a file"), REQ_FILE);
+                startOwnActivity(Intent.createChooser(pick, "Share a file"), REQ_FILE);
             } catch (Exception e) {
                 fileCallback = null;
                 return false;
@@ -384,6 +421,10 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (launchingOwn) {
+            launchingOwn = false;
+            refreshPip();
+        }
         if (requestCode == REQ_SCREEN) {
             if (resultCode == RESULT_OK && data != null && CallService.instance != null) {
                 sharing = true;
@@ -395,7 +436,16 @@ public class MainActivity extends Activity {
             return;
         }
         if (requestCode == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            Uri[] picked = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getData() != null) {
+                    picked = new Uri[] {data.getData()};
+                } else if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    // Some pickers hand back their choice only as clip data.
+                    picked = new Uri[] {data.getClipData().getItemAt(0).getUri()};
+                }
+            }
+            fileCallback.onReceiveValue(picked);
             fileCallback = null;
         }
     }
@@ -463,7 +513,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 try {
-                    startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN);
+                    startOwnActivity(mpm.createScreenCaptureIntent(), REQ_SCREEN);
                 } catch (Exception e) {
                     ScreenFrames.emit("denied", 0, 0);
                 }

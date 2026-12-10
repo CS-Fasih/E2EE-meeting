@@ -12,7 +12,7 @@ RequestExecutionLevel user
 ManifestDPIAware true
 
 !ifndef VERSION
-  !define VERSION "1.3.1"
+  !define VERSION "1.3.2"
 !endif
 !ifndef SRC
   !define SRC "..\dist\win-unpacked"

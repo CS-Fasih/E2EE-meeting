@@ -38,11 +38,11 @@
 
 | Platform | File | Notes |
 |---|---|---|
-| Windows 10/11 (64-bit) | `Handshake-Setup-1.3.1.exe` | Installs for your user only, no admin rights needed |
-| Windows, no install | `Handshake-1.3.1-portable.exe` | Runs from any folder or USB drive |
-| Linux (Debian, Ubuntu, Mint, 64-bit) | `handshake_1.3.1_amd64.deb` | `sudo apt install ./handshake_1.3.1_amd64.deb` |
-| Linux (any distribution) | `Handshake-1.3.1-x86_64.AppImage` | `chmod +x` the file, then run it |
-| Android 8.0+ | `Handshake-1.3.1.apk` | Allow "Install unknown apps" for your browser or file manager |
+| Windows 10/11 (64-bit) | `Handshake-Setup-1.3.2.exe` | Installs for your user only, no admin rights needed |
+| Windows, no install | `Handshake-1.3.2-portable.exe` | Runs from any folder or USB drive |
+| Linux (Debian, Ubuntu, Mint, 64-bit) | `handshake_1.3.2_amd64.deb` | `sudo apt install ./handshake_1.3.2_amd64.deb` |
+| Linux (any distribution) | `Handshake-1.3.2-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Android 8.0+ | `Handshake-1.3.2.apk` | Allow "Install unknown apps" for your browser or file manager |
 
 Get them from the [Releases page](https://github.com/CS-Fasih/E2EE-meeting/releases), or build them yourself (below). The Windows builds are not code-signed, so SmartScreen may warn the first time: choose **More info → Run anyway**.
 
@@ -127,7 +127,7 @@ keyAlias=handshake
 keyPassword=...
 ```
 
-**Automatic builds**: `.github/workflows/build.yml` runs the browser tests and builds the Windows and Android apps on every push. When you publish a release on GitHub with a `v…` tag (for example `v1.3.1`), the same workflow attaches the `.exe` and `.apk` files to it. To have CI sign the APK with your key (so updates install over earlier versions), add these repository secrets: `ANDROID_KEYSTORE_BASE64` (the output of `base64 -w0 your-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, CI signs with a debug key.
+**Automatic builds**: `.github/workflows/build.yml` runs the browser tests and builds the Windows and Android apps on every push. When you publish a release on GitHub with a `v…` tag (for example `v1.3.2`), the same workflow attaches the `.exe` and `.apk` files to it. To have CI sign the APK with your key (so updates install over earlier versions), add these repository secrets: `ANDROID_KEYSTORE_BASE64` (the output of `base64 -w0 your-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, CI signs with a debug key.
 
 **Tests**: three real browsers, a local relay and fake cameras:
 

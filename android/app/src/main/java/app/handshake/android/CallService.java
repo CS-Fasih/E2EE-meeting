@@ -45,7 +45,8 @@ public class CallService extends Service {
     private static final String CHANNEL = "meeting";
     private static final int ID = 1;
     private static final int MAX_SIDE = 1280;
-    private static final long FRAME_INTERVAL_MS = 90;
+    private static final long FRAME_INTERVAL_MS = 66;
+    private static final int JPEG_QUALITY = 72;
 
     static volatile CallService instance;
 
@@ -55,7 +56,10 @@ public class CallService extends Service {
     private HandlerThread thread;
     private Handler handler;
     private long lastFrame;
-    private int seq;
+    // Reused for every frame, so presenting does not churn memory (and the garbage collector).
+    private Bitmap frameBitmap;
+    private ByteBuffer tight;
+    private final ByteArrayOutputStream jpegOut = new ByteArrayOutputStream(256 * 1024);
     private boolean presenting;
     private ComponentCallbacks rotationWatcher;
 
@@ -139,7 +143,8 @@ public class CallService extends Service {
             ScreenFrames.emit("denied", 0, 0);
             return;
         }
-        thread = new HandlerThread("handshake-screen");
+        ScreenFrames.begin();
+        thread = new HandlerThread("handshake-screen", android.os.Process.THREAD_PRIORITY_DISPLAY);
         thread.start();
         handler = new Handler(thread.getLooper());
         projection.registerCallback(new MediaProjection.Callback() {
@@ -195,8 +200,9 @@ public class CallService extends Service {
             sh = m.heightPixels;
         }
         float scale = Math.min(1f, (float) MAX_SIDE / Math.max(sw, sh));
-        int w = Math.max(2, Math.round(sw * scale) & ~1);
-        int h = Math.max(2, Math.round(sh * scale) & ~1);
+        // A width in steps of 32 pixels usually means no row padding to copy around.
+        int w = Math.max(32, (Math.round(sw * scale) / 32) * 32);
+        int h = Math.max(2, Math.round((float) w * sh / sw) & ~1);
         ImageReader old = reader;
         reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2);
         reader.setOnImageAvailableListener(this::onImage, handler);
@@ -226,15 +232,30 @@ public class CallService extends Service {
             int rowStride = plane.getRowStride();
             int w = img.getWidth();
             int h = img.getHeight();
-            Bitmap padded = Bitmap.createBitmap(rowStride / pixelStride, h, Bitmap.Config.ARGB_8888);
-            padded.copyPixelsFromBuffer(buf);
-            Bitmap frame = padded.getWidth() == w ? padded : Bitmap.createBitmap(padded, 0, 0, w, h);
-            ByteArrayOutputStream out = new ByteArrayOutputStream(w * h / 5);
-            frame.compress(Bitmap.CompressFormat.JPEG, 75, out);
-            if (frame != padded) frame.recycle();
-            padded.recycle();
-            ScreenFrames.latest = out.toByteArray();
-            ScreenFrames.emit("frame", ++seq, 0);
+            int bw = rowStride / pixelStride;
+            if (frameBitmap == null || frameBitmap.getWidth() != bw || frameBitmap.getHeight() != h) {
+                if (frameBitmap != null) frameBitmap.recycle();
+                frameBitmap = Bitmap.createBitmap(bw, h, Bitmap.Config.ARGB_8888);
+            }
+            int need = bw * h * 4;
+            buf.rewind();
+            if (buf.remaining() >= need) {
+                frameBitmap.copyPixelsFromBuffer(buf);
+            } else {
+                // Some devices leave the last row unpadded; that tail is cropped away anyway.
+                if (tight == null || tight.capacity() < need) tight = ByteBuffer.allocateDirect(need);
+                tight.clear();
+                tight.put(buf);
+                tight.position(0);
+                tight.limit(need);
+                frameBitmap.copyPixelsFromBuffer(tight);
+            }
+            img.close();
+            img = null;
+            // The page crops the padding (if any) using the visible width and height.
+            jpegOut.reset();
+            frameBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, jpegOut);
+            ScreenFrames.publish(jpegOut.toByteArray(), w, h);
         } catch (Exception ignored) {
         } finally {
             if (img != null) img.close();
@@ -271,7 +292,12 @@ public class CallService extends Service {
             thread = null;
             handler = null;
         }
-        ScreenFrames.latest = null;
+        ScreenFrames.end();
+        if (frameBitmap != null) {
+            frameBitmap.recycle();
+            frameBitmap = null;
+        }
+        tight = null;
         presenting = false;
         if (!updateForeground()) {
             // Could not change the service type from the background: at least fix the notification.

@@ -4026,3 +4026,39 @@ kbd {
     width: 52px;
   }
 }
+
+/* ---- presenting from a phone ---- */
+.present-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  color: #e8eaed;
+  font-size: 13px;
+}
+
+.present-note .ico {
+  width: 36px;
+  height: 36px;
+  color: #a8c7fa;
+}
+
+.present-note strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.present-note .btn {
+  margin-top: 8px;
+}
+
+.stage[data-layout='spotlight'] .tiles .present-note span,
+.stage[data-layout='spotlight'] .tiles .present-note .btn,
+.tile.duo-small .present-note span,
+.tile.duo-small .present-note .btn {
+  display: none;
+}
