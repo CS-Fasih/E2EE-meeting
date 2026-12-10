@@ -88,12 +88,14 @@ export function renderCall(root, app, meeting) {
     chatBadge,
   );
 
+  const barCenter = h('div', { class: 'callbar-center' }, micBtn, camBtn, screenBtn, handBtn, reactBtn, moreBtn, leaveBtn);
+  const barRight = h('div', { class: 'callbar-right' }, peopleBtn, chatBtn);
   const bar = h(
     'footer',
     { class: 'callbar' },
     h('div', { class: 'callbar-left' }, timeEl, h('span', { class: 'bar-sep', 'aria-hidden': 'true' }), codeBtn, secureBtn),
-    h('div', { class: 'callbar-center' }, micBtn, camBtn, screenBtn, handBtn, reactBtn, moreBtn, leaveBtn),
-    h('div', { class: 'callbar-right' }, peopleBtn, chatBtn),
+    barCenter,
+    barRight,
   );
 
   // Phones: a slim top bar with the meeting, camera flip and speaker.
@@ -116,6 +118,20 @@ export function renderCall(root, app, meeting) {
     ),
     h('div', { class: 'call-top-actions' }, speakerBtn, flipBtn),
   );
+  const topActions = topBar.lastChild;
+
+  // Phones have room for one row of controls: chat joins it, People moves to the top bar.
+  const phoneMq = window.matchMedia('(max-width: 720px)');
+  function placeButtons() {
+    if (phoneMq.matches) {
+      topActions.prepend(peopleBtn);
+      barCenter.insertBefore(chatBtn, moreBtn);
+    } else {
+      barRight.append(peopleBtn, chatBtn);
+    }
+  }
+  placeButtons();
+  phoneMq.addEventListener('change', placeButtons);
   const scrim = h('div', { class: 'panel-scrim', hidden: true, onclick: () => closePanel() });
   let pipMode = false;
   let layoutDirty = true;
@@ -433,9 +449,23 @@ export function renderCall(root, app, meeting) {
     }
     for (const t of list) t.el.classList.remove('duo-small');
     const rect = strip.getBoundingClientRect();
-    const W = rect.width;
-    const H = rect.height;
+    const W = Math.floor(rect.width);
+    const H = Math.floor(rect.height);
     const n = list.length;
+    if (W < 560 && H > W * 0.9) {
+      // Portrait phone: fill the whole stage, two columns from three people on.
+      const g = parseFloat(getComputedStyle(strip).rowGap) || 8;
+      const cols = n <= 2 ? 1 : 2;
+      const rows = Math.ceil(n / cols);
+      const w = Math.floor((W - g * (cols - 1)) / cols);
+      const hh = Math.floor((H - g * (rows - 1)) / rows);
+      list.forEach((t, i) => {
+        const wide = cols === 2 && n % 2 === 1 && i === n - 1;
+        t.el.style.width = (wide ? W : w) + 'px';
+        t.el.style.height = hh + 'px';
+      });
+      return;
+    }
     const gap = 10;
     const ratio = W < 560 && n > 1 ? 3 / 4 : 16 / 9;
     let best = { w: 0, h: 0 };
@@ -479,6 +509,7 @@ export function renderCall(root, app, meeting) {
         { class: 'code-copy' },
         h('span', { class: 'code-copy-text' }, meeting.code),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Copy invite', title: 'Copy invite', onclick: () => copyInvite() }, icon('copy')),
+        h('button', { class: 'icon-btn code-share', type: 'button', 'aria-label': 'Share invite', title: 'Share invite', onclick: () => shareInvite() }, icon('share')),
       ),
       h('p', { class: 'empty-note' }, icon('lock'), h('span', {}, 'People who use this code must be let in by you, and the call is end-to-end encrypted.')),
     );
@@ -964,6 +995,7 @@ export function renderCall(root, app, meeting) {
     destroy() {
       clearInterval(speakTimer);
       ro.disconnect();
+      phoneMq.removeEventListener('change', placeButtons);
       document.removeEventListener('keydown', onKey);
       media.removeEventListener('change', onMedia);
       for (const off of offs) off();

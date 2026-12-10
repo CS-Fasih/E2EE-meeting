@@ -3851,3 +3851,178 @@ kbd {
     box-shadow: 0 0 0 14px var(--bg), 0 -8px 20px 14px rgba(0, 0, 0, 0.06);
   }
 }
+
+/* ---- phone call screen ---- */
+.code-share {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  /* One evenly spaced row of controls that never overlaps. */
+  .callbar {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+  }
+
+  .callbar-center {
+    flex: 1;
+    min-width: 0;
+    justify-content: space-evenly;
+    gap: 0;
+  }
+
+  .callbar-right {
+    display: none;
+  }
+
+  .callbar .ctl {
+    flex: none;
+    width: 48px;
+    height: 48px;
+  }
+
+  .callbar .ctl-leave {
+    width: 60px;
+    margin-left: 0;
+  }
+
+  .callbar .ctl-side {
+    min-width: 0;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .callbar .ctl-side.active {
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+  }
+
+  /* People sits in the top bar, with the head count. */
+  .call-top-actions .ctl-side {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    background: transparent;
+    color: var(--text-2);
+  }
+
+  .call-top-actions .ctl-side.active {
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+  }
+
+  .call-top-actions .count-badge {
+    display: block;
+    top: 0;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .call-top-title {
+    flex: 1;
+  }
+
+  .call-top-title strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .empty-card {
+    right: 8px;
+    width: auto;
+  }
+
+  /* Toasts span the width above the controls. */
+  body:has(.view-call) .toasts {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    max-width: none;
+  }
+}
+
+/* Phones, and phones held sideways: a compact "meeting ready" card that leaves your video in view. */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  /* A compact "meeting ready" card that leaves your video in view. */
+  .empty-card {
+    left: 8px;
+    bottom: 8px;
+    width: min(360px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 8px 14px 16px;
+    gap: 8px;
+    border-radius: 16px;
+  }
+
+  .empty-head {
+    margin-right: 0;
+  }
+
+  .empty-card h2 {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .empty-card > .btn,
+  .empty-card > p:not(.empty-note) {
+    display: none;
+  }
+
+  .empty-card .code-copy {
+    margin-right: 4px;
+    padding: 2px 2px 2px 10px;
+    gap: 0;
+  }
+
+  .empty-card .code-copy .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .empty-card .code-copy-text {
+    font-size: 13px;
+    letter-spacing: -0.2px;
+  }
+
+  .code-share {
+    display: inline-flex;
+  }
+
+  .empty-note {
+    margin-right: 8px;
+  }
+
+}
+
+@media (max-height: 500px) and (min-width: 721px) and (pointer: coarse) {
+  :root {
+    --bar-h: 64px;
+  }
+
+  .callbar .ctl {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 359px) {
+  .callbar .ctl {
+    width: 44px;
+    height: 44px;
+  }
+
+  .callbar .ctl-leave {
+    width: 52px;
+  }
+}
