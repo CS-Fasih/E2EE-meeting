@@ -111,6 +111,15 @@ export const platform = {
     if (android && android.setDarkBars) android.setDarkBars(!!dark);
   },
 
+  /** Android: hide the status and navigation bars while a shared screen fills the app; turn sideways for a wide picture. */
+  setFullscreen(on, landscape) {
+    if (android && android.setFullscreen) {
+      try {
+        android.setFullscreen(!!on, !!landscape);
+      } catch {}
+    }
+  },
+
   setSecureScreen(on) {
     if (android && android.setSecureScreen) android.setSecureScreen(!!on);
   },

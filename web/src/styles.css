@@ -3499,23 +3499,7 @@ kbd {
   background: rgba(32, 33, 36, 0.82);
   color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.2s, transform 0.2s var(--ease-standard);
-}
-
-.tile.zoomable:hover .zoom-ctl,
-.tile.zoomed .zoom-ctl,
-.zoom-ctl:focus-within {
-  opacity: 1;
-  transform: none;
-}
-
-@media (hover: none) {
-  .zoom-ctl {
-    opacity: 1;
-    transform: none;
-  }
+  transition: opacity 0.25s;
 }
 
 .stage[data-layout='spotlight'] .tiles .zoom-ctl {
@@ -3562,13 +3546,62 @@ kbd {
   background: rgba(255, 255, 255, 0.14);
 }
 
-.tile:fullscreen {
+/* A shared screen shown full screen: the browser's own full screen on
+   desktop, or (.tile-fs) covering the whole app on Android. */
+.tile:fullscreen,
+.tile.tile-fs {
   border-radius: 0;
   background: #000;
 }
 
-.tile:fullscreen video {
+.tile.tile-fs {
+  position: fixed !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+  z-index: 38;
+  animation: none;
+}
+
+.tile.in-fs,
+.tile.in-fs video {
   object-fit: contain;
+  background: #000;
+}
+
+.tile.in-fs .tile-pin {
+  display: none;
+}
+
+.stage[data-layout='spotlight'] .tiles .tile.in-fs .zoom-ctl {
+  display: flex;
+}
+
+.tile.in-fs .zoom-ctl {
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.tile.in-fs .tile-label {
+  left: max(16px, env(safe-area-inset-left));
+}
+
+/* After a few quiet seconds the controls and the pointer get out of the way. */
+.tile.fs-idle {
+  cursor: none;
+}
+
+.tile.fs-idle .zoom-ctl:not(:focus-within),
+.tile.fs-idle .tile-label,
+.tile.fs-idle .tile-corner {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile.in-fs .tile-label,
+.tile.in-fs .tile-corner {
+  transition: opacity 0.25s;
 }
 
 /* ---- meeting options on the pre-join screen ---- */

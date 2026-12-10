@@ -1,6 +1,10 @@
 // Zoom and pan for someone else's shared screen: + / − buttons, fit,
 // full screen, mouse wheel, pinch, drag to move, double-click to toggle.
 // Only changes how the picture is shown on this device.
+//
+// Full screen uses the browser's Fullscreen API on desktop. Android's WebView
+// has none, so there the tile covers the whole app instead and the phone
+// hides its status and navigation bars (and turns sideways for a wide screen).
 
 import { h } from './dom.js';
 import { icon } from './icons.js';
@@ -20,11 +24,8 @@ export function attachZoom(tile, isMain) {
   const level = h('button', { class: 'zoom-level', type: 'button', title: 'Reset zoom', 'aria-label': 'Reset zoom' }, '100%');
   const outBtn = h('button', { class: 'zoom-btn', type: 'button', title: 'Zoom out', 'aria-label': 'Zoom out' }, icon('zoomOut'));
   const inBtn = h('button', { class: 'zoom-btn', type: 'button', title: 'Zoom in', 'aria-label': 'Zoom in' }, icon('zoomIn'));
-  const canFs = document.fullscreenEnabled && platform.kind !== 'android';
-  const fsBtn = canFs
-    ? h('button', { class: 'zoom-btn', type: 'button', title: 'Full screen', 'aria-label': 'Full screen' }, icon('expand'))
-    : null;
-  const bar = h('div', { class: 'zoom-ctl', role: 'toolbar', 'aria-label': 'Zoom the shared screen' }, outBtn, level, inBtn, fsBtn);
+  const fsBtn = h('button', { class: 'zoom-btn zoom-fs', type: 'button', title: 'Full screen', 'aria-label': 'Full screen' }, icon('expand'));
+  const bar = h('div', { class: 'zoom-ctl', role: 'toolbar', 'aria-label': 'Shared screen view' }, outBtn, level, inBtn, fsBtn);
   tile.el.appendChild(bar);
   tile.el.classList.add('zoomable');
 
@@ -64,26 +65,69 @@ export function attachZoom(tile, isMain) {
   inBtn.addEventListener('click', () => zoomTo(z.scale * STEP));
   outBtn.addEventListener('click', () => zoomTo(z.scale / STEP));
   level.addEventListener('click', () => zoomTo(1));
-  if (fsBtn) {
-    fsBtn.addEventListener('click', () => {
-      if (document.fullscreenElement === tile.el) document.exitFullscreen().catch(() => {});
-      else tile.el.requestFullscreen().catch(() => {});
-    });
-  }
+  // ---- full screen ----
+  const nativeFs = document.fullscreenEnabled && platform.kind !== 'android';
+  let pseudo = false; // covering the app ourselves (Android, or no Fullscreen API)
+  let shownFs = false;
+  let idleTimer = 0;
+  const isFs = () => pseudo || document.fullscreenElement === tile.el;
+
+  // In full screen the controls and the pointer fade out after a few quiet seconds.
+  const wake = () => {
+    clearTimeout(idleTimer);
+    tile.el.classList.remove('fs-idle');
+    if (isFs()) idleTimer = setTimeout(() => tile.el.classList.add('fs-idle'), 3000);
+  };
+
+  const setPseudo = (on) => {
+    if (pseudo === on) return;
+    pseudo = on;
+    tile.el.classList.toggle('tile-fs', on);
+    document.documentElement.classList.toggle('has-tile-fs', on);
+    const v = tile.video;
+    platform.setFullscreen(on, on && v.videoWidth > v.videoHeight);
+    onFs();
+  };
+
+  const enterFs = () => {
+    if (isFs()) return;
+    if (nativeFs) tile.el.requestFullscreen({ navigationUI: 'hide' }).catch(() => setPseudo(true));
+    else setPseudo(true);
+  };
+  const exitFs = () => {
+    if (pseudo) setPseudo(false);
+    else if (document.fullscreenElement === tile.el) document.exitFullscreen().catch(() => {});
+  };
+  const toggleFs = () => (isFs() ? exitFs() : enterFs());
+
+  fsBtn.addEventListener('click', toggleFs);
   const onFs = () => {
-    if (!fsBtn) return;
-    const on = document.fullscreenElement === tile.el;
-    fsBtn.replaceChild(icon(on ? 'shrink' : 'expand'), fsBtn.firstChild);
-    fsBtn.title = fsBtn.ariaLabel = on ? 'Exit full screen' : 'Full screen';
+    const on = isFs();
+    tile.el.classList.toggle('in-fs', on);
+    if (on !== shownFs) {
+      shownFs = on;
+      fsBtn.replaceChild(icon(on ? 'shrink' : 'expand'), fsBtn.firstChild);
+      fsBtn.title = fsBtn.ariaLabel = on ? 'Exit full screen' : 'Full screen';
+    }
+    wake();
     requestAnimationFrame(() => apply(false));
   };
   document.addEventListener('fullscreenchange', onFs);
+  const onKey = (e) => {
+    if (pseudo && e.key === 'Escape') {
+      e.preventDefault();
+      setPseudo(false);
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  tile.el.addEventListener('pointermove', wake);
+  bar.addEventListener('pointerdown', wake);
 
   // Mouse wheel / trackpad pinch (which arrives as ctrl+wheel).
   tile.el.addEventListener(
     'wheel',
     (e) => {
-      if (!(e.ctrlKey || e.metaKey || isMain() || document.fullscreenElement === tile.el)) return;
+      if (!(e.ctrlKey || e.metaKey || isMain() || isFs())) return;
       e.preventDefault();
       const [cx, cy] = offset(e.clientX, e.clientY);
       zoomTo(z.scale * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), cx, cy, false);
@@ -101,6 +145,7 @@ export function attachZoom(tile, isMain) {
   const pointers = new Map();
   let pinch = null;
   tile.el.addEventListener('pointerdown', (e) => {
+    wake();
     if (e.target.closest('button')) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     tile.el.setPointerCapture(e.pointerId);
@@ -138,6 +183,15 @@ export function attachZoom(tile, isMain) {
   return {
     apply: () => apply(false),
     reset: () => zoomTo(1, 0, 0, false),
-    destroy: () => document.removeEventListener('fullscreenchange', onFs),
+    isFullscreen: isFs,
+    enterFullscreen: enterFs,
+    exitFullscreen: exitFs,
+    toggleFullscreen: toggleFs,
+    destroy: () => {
+      setPseudo(false);
+      clearTimeout(idleTimer);
+      document.removeEventListener('fullscreenchange', onFs);
+      document.removeEventListener('keydown', onKey);
+    },
   };
 }

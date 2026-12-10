@@ -444,13 +444,15 @@ export function renderCall(root, app, meeting) {
     emptyCard.hidden = !alone || emptyCard.dataset.dismissed === '1';
     if (alone) paintEmpty();
 
+    // Moving the element that is in full screen would drop it out of full screen.
+    const held = document.fullscreenElement;
     if (L.mode === 'spotlight') {
-      if (L.main.el.parentNode !== stageMain) stageMain.appendChild(L.main.el);
-      for (const t of list) if (t !== L.main && t.el.parentNode !== strip) strip.appendChild(t.el);
+      if (L.main.el.parentNode !== stageMain && L.main.el !== held) stageMain.appendChild(L.main.el);
+      for (const t of list) if (t !== L.main && t.el.parentNode !== strip && t.el !== held) strip.appendChild(t.el);
       for (const t of list) t.el.style.width = t.el.style.height = '';
       return;
     }
-    for (const t of list) if (t.el.parentNode !== strip) strip.appendChild(t.el);
+    for (const t of list) if (t.el.parentNode !== strip && t.el !== held) strip.appendChild(t.el);
     if (L.mode === 'duo') {
       // The other person fills the stage; you sit in the corner.
       for (const t of list) {
@@ -649,6 +651,7 @@ export function renderCall(root, app, meeting) {
         ? { label: recorder ? 'Stop recording' : 'Record on this device', icon: 'record', run: () => toggleRecording() }
         : null,
       platform.canPip ? { label: 'Picture in picture', icon: 'pip', run: () => startPip() } : null,
+      screenTile() ? { label: 'Shared screen full screen', icon: 'expand', hint: platform.kind !== 'android' ? 'F' : undefined, run: () => screenTile() && screenTile().zoom.enterFullscreen() } : null,
       document.fullscreenEnabled && platform.kind !== 'android' ? { label: document.fullscreenElement ? 'Exit full screen' : 'Full screen', icon: 'expand', run: () => toggleFullscreen() } : null,
       platform.hasSpeakerToggle ? { label: speakerOn ? 'Use earpiece' : 'Use speaker', icon: speakerOn ? 'earpiece' : 'speaker', run: () => toggleSpeaker() } : null,
       '-',
@@ -663,6 +666,23 @@ export function renderCall(root, app, meeting) {
     layoutDirty = true;
     pinned = null;
     doLayout();
+  }
+
+  // Someone else's shared screen that is filling the display right now.
+  function fullscreenTile() {
+    for (const t of tiles.values()) if (t.zoom && t.zoom.isFullscreen()) return t;
+    return null;
+  }
+
+  // The shared screen to blow up: the one on the big stage, else any.
+  function screenTile() {
+    let any = null;
+    for (const t of tiles.values()) {
+      if (!t.zoom) continue;
+      if (t.el.parentNode === stageMain) return t;
+      any = any || t;
+    }
+    return any;
   }
 
   function toggleFullscreen() {
@@ -764,6 +784,7 @@ export function renderCall(root, app, meeting) {
         row('Ctrl + Alt + C', 'Open or close chat'),
         row('Ctrl + Alt + P', 'Open or close people'),
         row('Ctrl + Alt + S', 'Open encryption details'),
+        row('F', 'Shared screen full screen'),
         row('?', 'Show this list'),
       ),
       actions: [{ label: 'Close' }],
@@ -978,6 +999,12 @@ export function renderCall(root, app, meeting) {
       togglePanel('security');
     } else if (!typing && e.key === '?') {
       showShortcuts();
+    } else if (!typing && !mod && !e.altKey && k === 'f') {
+      const t = fullscreenTile() || screenTile();
+      if (t) {
+        e.preventDefault();
+        t.zoom.toggleFullscreen();
+      }
     }
   };
   document.addEventListener('keydown', onKey);
@@ -991,6 +1018,11 @@ export function renderCall(root, app, meeting) {
   });
 
   platform.onBack(() => {
+    const fs = fullscreenTile();
+    if (fs) {
+      fs.zoom.exitFullscreen();
+      return true;
+    }
     if (panelName) {
       closePanel();
       return true;
@@ -1019,7 +1051,10 @@ export function renderCall(root, app, meeting) {
           if (blob.size) platform.saveFile(blob, `handshake-${Date.now()}.webm`);
         });
       }
-      for (const t of tiles.values()) t.video.srcObject = null;
+      for (const t of tiles.values()) {
+        if (t.zoom) t.zoom.destroy();
+        t.video.srcObject = null;
+      }
       for (const el of audioEls.values()) el.srcObject = null;
       if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

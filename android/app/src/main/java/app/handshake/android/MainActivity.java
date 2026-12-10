@@ -10,6 +10,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -25,6 +26,7 @@ import android.util.Base64;
 import android.util.Rational;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -81,6 +83,9 @@ public class MainActivity extends Activity {
     private boolean inCall = false;
     private volatile boolean sharing = false;
     private boolean launchingOwn = false;
+    // A shared screen is filling the app (system bars hidden); the orientation to go back to.
+    private boolean fullscreen = false;
+    private int savedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private boolean askedNotifications = false;
     private SharedPreferences prefs;
     private final Map<String, Save> saves = new HashMap<>();
@@ -543,6 +548,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setFullscreen(boolean on, boolean landscape) {
+            runOnUiThread(() -> applyFullscreen(on, landscape));
+        }
+
+        @JavascriptInterface
         public void setSecureScreen(boolean on) {
             prefs.edit().putBoolean("secure", on).apply();
             runOnUiThread(() -> {
@@ -558,6 +568,7 @@ public class MainActivity extends Activity {
                 // Android 12+: go into a floating window automatically during calls.
                 refreshPip();
                 if (!on && CallService.instance != null) CallService.instance.stopScreen(false);
+                if (!on) applyFullscreen(false, false);
                 Intent svc = new Intent(MainActivity.this, CallService.class);
                 if (on) {
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -653,6 +664,37 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+    }
+
+    /**
+     * Someone's shared screen fills the app: hide the status and navigation
+     * bars (a swipe from the edge brings them back for a moment) and, for a
+     * wide picture, turn sideways. Everything goes back as it was afterwards.
+     */
+    @SuppressWarnings("deprecation")
+    private void applyFullscreen(boolean on, boolean landscape) {
+        if (on && !fullscreen) savedOrientation = getRequestedOrientation();
+        if (on) {
+            setRequestedOrientation(landscape ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : savedOrientation);
+        } else if (fullscreen) {
+            setRequestedOrientation(savedOrientation);
+        }
+        fullscreen = on;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            if (on) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            } else {
+                c.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            View decor = getWindow().getDecorView();
+            int hide = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            int flags = decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(on ? (flags | hide) : (flags & ~hide));
         }
     }
 

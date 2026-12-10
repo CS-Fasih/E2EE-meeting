@@ -9,7 +9,8 @@
 ## Features
 
 - **Group video calls** for up to 8 people, with screen sharing from Windows, Linux and Android (including system audio on Windows).
-- **Zoom into a shared screen:** + / − buttons, mouse wheel or pinch, drag to move around, double-click to toggle, full screen.
+- **Zoom into a shared screen:** + / − buttons, mouse wheel or pinch, drag to move around, double-click to toggle.
+- **Full screen for a shared screen** on every platform: the [ ] button on the shared screen, the More menu, or the F key. On Android it hides the status and navigation bars and turns sideways for a wide screen; Back returns to the call.
 - **End-to-end encrypted, twice.** WebRTC's DTLS-SRTP on every connection, plus AES-256-GCM on every audio and video frame, with keys that exist only on the devices in the meeting.
 - **No account, no sign-up, no history.** Start a meeting, share the code, talk. Chat and files are gone when the meeting ends.
 - **No central server.** Devices connect directly to each other. Relays only pass sealed envelopes so devices can find each other.
@@ -38,11 +39,11 @@
 
 | Platform | File | Notes |
 |---|---|---|
-| Windows 10/11 (64-bit) | `Handshake-Setup-1.3.2.exe` | Installs for your user only, no admin rights needed |
-| Windows, no install | `Handshake-1.3.2-portable.exe` | Runs from any folder or USB drive |
-| Linux (Debian, Ubuntu, Mint, 64-bit) | `handshake_1.3.2_amd64.deb` | `sudo apt install ./handshake_1.3.2_amd64.deb` |
-| Linux (any distribution) | `Handshake-1.3.2-x86_64.AppImage` | `chmod +x` the file, then run it |
-| Android 8.0+ | `Handshake-1.3.2.apk` | Allow "Install unknown apps" for your browser or file manager |
+| Windows 10/11 (64-bit) | `Handshake-Setup-1.3.3.exe` | Installs for your user only, no admin rights needed |
+| Windows, no install | `Handshake-1.3.3-portable.exe` | Runs from any folder or USB drive |
+| Linux (Debian, Ubuntu, Mint, 64-bit) | `handshake_1.3.3_amd64.deb` | `sudo apt install ./handshake_1.3.3_amd64.deb` |
+| Linux (any distribution) | `Handshake-1.3.3-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Android 8.0+ | `Handshake-1.3.3.apk` | Allow "Install unknown apps" for your browser or file manager |
 
 Get them from the [Releases page](https://github.com/CS-Fasih/E2EE-meeting/releases), or build them yourself (below). The Windows builds are not code-signed, so SmartScreen may warn the first time: choose **More info → Run anyway**.
 
@@ -127,7 +128,7 @@ keyAlias=handshake
 keyPassword=...
 ```
 
-**Automatic builds**: `.github/workflows/build.yml` runs the browser tests and builds the Windows and Android apps on every push. When you publish a release on GitHub with a `v…` tag (for example `v1.3.2`), the same workflow attaches the `.exe` and `.apk` files to it. To have CI sign the APK with your key (so updates install over earlier versions), add these repository secrets: `ANDROID_KEYSTORE_BASE64` (the output of `base64 -w0 your-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, CI signs with a debug key.
+**Automatic builds**: `.github/workflows/build.yml` runs the browser tests and builds the Windows and Android apps on every push. When you publish a release on GitHub with a `v…` tag (for example `v1.3.3`), the same workflow attaches the `.exe` and `.apk` files to it. To have CI sign the APK with your key (so updates install over earlier versions), add these repository secrets: `ANDROID_KEYSTORE_BASE64` (the output of `base64 -w0 your-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, CI signs with a debug key.
 
 **Tests**: three real browsers, a local relay and fake cameras:
 
